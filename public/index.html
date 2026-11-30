@@ -339,12 +339,16 @@
       });
       const data = await res.json();
       typing.remove();
-      if (!res.ok) throw new Error(data.error || "Request failed");
+      if (!res.ok) {
+        const e = new Error(data.error || "Request failed");
+        e.userMessage = data.message;
+        throw e;
+      }
       sessionId = data.sessionId;
       addMessage("agent", data.reply, data);
     } catch (err) {
       typing.remove();
-      addMessage("agent", "מצטערים, משהו השתבש. נסו שוב בעוד רגע.");
+      addMessage("agent", err.userMessage || "מצטערים, משהו השתבש. נסו שוב בעוד רגע.");
       console.error(err);
     } finally {
       input.disabled = false;
