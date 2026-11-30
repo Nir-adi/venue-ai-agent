@@ -2,6 +2,7 @@ import "dotenv/config";
 import Anthropic from "@anthropic-ai/sdk";
 import { search } from "./rag.ts";
 import { checkAvailability, createLead } from "./db.ts";
+import { sendLeadWebhook } from "./webhook.ts";
 
 export const client = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 export const MODEL = "claude-haiku-5-5";
@@ -47,9 +48,17 @@ const tools: Anthropic.Tool[] = [
   },
 ];
 
-function runTool(name: string, input: any) {
+async function runTool(name: string, input: any) {
   if (name === "check_availability") return checkAvailability(input.date);
-  if (name === "create_lead") return createLead(input);
+  if (name === "create_lead") {
+    const result: any = createLead(input);
+    if (result.success) {
+      const synced = await sendLeadWebhook({ lead_id: result.lead_id, ...input });
+      console.log(`[webhook] lead ${result.lead_id} ${synced ? "sent to CRM" : "NOT sent (saved locally only)"}`);
+      return { ...result, crm_synced: synced };
+    }
+    return result;
+  }
   return { error: `Unknown tool: ${name}` };
 }
 
@@ -98,7 +107,7 @@ async function runAgent(
     const results: Anthropic.ToolResultBlockParam[] = [];
     for (const b of res.content) {
       if (b.type !== "tool_use") continue;
-      const output = runTool(b.name, b.input);
+      const output = await runTool(b.name, b.input);
       toolCalls.push({ name: b.name, input: b.input, output });
       results.push({ type: "tool_result", tool_use_id: b.id, content: JSON.stringify(output) });
     }
