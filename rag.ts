@@ -4,7 +4,6 @@ import * as path from "node:path";
 
 type Chunk = { source: string; text: string; vector: number[] };
 
-// מודל embeddings רב-לשוני (יורד אוטומטית בהרצה הראשונה, ~120MB)
 const embedder = await pipeline("feature-extraction", "Xenova/multilingual-e5-small");
 
 async function embed(text: string): Promise<number[]> {
@@ -12,26 +11,44 @@ async function embed(text: string): Promise<number[]> {
   return Array.from(out.data as Float32Array);
 }
 
-// 1. חיתוך: כל קובץ מתחלק לקטעים לפי כותרות ##
+// ניקוי: ירידות שורה של Windows, תווי כיווניות נסתרים ו-BOM
+function clean(text: string): string {
+  return text
+    .replace(/\r\n?/g, "\n")
+    .replace(/[\u200E\u200F\u202A-\u202E\u2066-\u2069\uFEFF]/g, "");
+}
+
+// חיתוך: עוברים שורה-שורה, וכל כותרת ## פותחת קטע חדש
 function loadChunks(dir: string): { source: string; text: string }[] {
   const chunks: { source: string; text: string }[] = [];
   for (const file of fs.readdirSync(dir).filter((f) => f.endsWith(".md"))) {
-    const content = fs.readFileSync(path.join(dir, file), "utf-8");
-    for (const section of content.split(/\n(?=## )/)) {
-      if (section.trim()) chunks.push({ source: file, text: section.trim() });
+    const content = clean(fs.readFileSync(path.join(dir, file), "utf-8"));
+    const sections: string[] = [];
+    let current: string[] = [];
+    for (const line of content.split("\n")) {
+      if (/^\s*\\?##\s/.test(line) && current.join("").trim()) {
+        sections.push(current.join("\n"));
+        current = [];
+      }
+      current.push(line);
     }
+    if (current.join("").trim()) sections.push(current.join("\n"));
+
+    console.log(`[rag] ${file}: ${sections.length} chunks`);
+    if (sections.length === 1) {
+      console.log("[rag] debug start of file:", JSON.stringify(content.slice(0, 80)));
+    }
+    for (const s of sections) chunks.push({ source: file, text: s.trim() });
   }
   return chunks;
 }
 
-// 2. Embeddings: הופכים כל קטע לווקטור, פעם אחת בעלייה
 const index: Chunk[] = [];
 for (const c of loadChunks("knowledge")) {
   index.push({ ...c, vector: await embed("passage: " + c.text) });
 }
 console.log(`[rag] indexed ${index.length} chunks`);
 
-// 3. חיפוש: מוצאים את הקטעים הכי דומים לשאלה
 export async function search(query: string, k = 3) {
   const q = await embed("query: " + query);
   return index
