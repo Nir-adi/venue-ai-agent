@@ -1,6 +1,6 @@
 import { DatabaseSync } from "node:sqlite";
 
-const db = new DatabaseSync("venue.db");
+const db = new DatabaseSync(process.env.VENUE_DB ?? "venue.db");
 
 // טבלאות: הזמנות קיימות ולידים
 db.exec(`
@@ -35,8 +35,14 @@ if (n === 0) {
 
 export function checkAvailability(date: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Date must be YYYY-MM-DD" };
+
   const today = new Date().toISOString().slice(0, 10);
-  if (date < today) return { error: `Date ${date} is in the past. Today is ${today}. Ask the customer to confirm the year.` };
+  if (date < today) {
+    return {
+      error: `Date ${date} has already passed (today is ${today}). Do NOT check a different year on your own. Tell the customer this date has passed and ask which date they mean.`,
+    };
+  }
+
   const month = Number(date.slice(5, 7));
   const gardenSeason = month >= 5 && month <= 10;
   const booked = (db.prepare("SELECT hall FROM bookings WHERE date = ?").all(date) as { hall: string }[])
