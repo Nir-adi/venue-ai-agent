@@ -4,6 +4,8 @@ A Hebrew-speaking customer-service AI agent for an event venue. It answers quest
 
 > The venue ("Achuzat HaTe'ena") and all its data are fictional, created for this demo.
 
+![Web chat: the agent checks availability and saves a lead, with the behind-the-scenes trace](docs/web-chat.png)
+
 ## What it does
 
 ```
@@ -44,6 +46,7 @@ flowchart LR
 | Agent core | `core.ts` | System prompt, tool-use loop, guardrails |
 | RAG | `rag.ts` | Cleans and chunks Markdown docs by heading, embeds with `multilingual-e5-small` (runs locally), cosine-similarity search |
 | Tools + DB | `db.ts` | SQLite (`node:sqlite`): bookings and leads tables, input validation |
+| Web UI | `server.ts`, `public/index.html` | Node HTTP server + right-to-left Hebrew chat page with a behind-the-scenes trace panel |
 | Chat CLI | `agent.ts` | Terminal chat with debug output (retrieved docs, tool calls, guardrail events) |
 | Evaluations | `evals.ts` | 16 scenarios, code checks + LLM-as-a-judge, saves `eval-results.json` |
 | Knowledge base | `knowledge/` | Pricing, FAQ and booking policies (Hebrew) |
@@ -81,6 +84,12 @@ Each scenario is checked by code (Hebrew reply, required values, expected or for
 | API error on second message | Error message | Signed thinking blocks become invalid when the RAG context changes the system prompt | Disabled extended thinking, strip thinking blocks from history |
 | Agent silently changed "Jan 10 2026" to 2027 | **Eval suite (15/16)** | Two of my own instructions conflicted | Clarified prompt and tool error message, verified 3x |
 
+## Web UI and logging
+
+`npm run web` starts a small Node server with a right-to-left Hebrew chat page. Each reply has a "behind the scenes" panel showing the retrieved documents, tool calls and guardrail events. Every conversation gets its own session, and the server logs each message with the tools it triggered:
+
+![Server log showing separate sessions and the tools each message triggered](docs/server-log.png)
+
 ## Tech stack
 
 TypeScript, Node.js 24, Anthropic Claude API (tool use), Hugging Face Transformers.js (local embeddings), SQLite.
@@ -90,6 +99,7 @@ TypeScript, Node.js 24, Anthropic Claude API (tool use), Hugging Face Transforme
 ```bash
 npm install
 cp .env.example .env        # add your ANTHROPIC_API_KEY
+npm run web                 # web chat at http://localhost:3000
 npm run chat                # chat with the agent in the terminal
 npm run evals               # run the evaluation suite
 npm run leads               # show saved leads
@@ -99,7 +109,6 @@ The first run downloads the embedding model (~120 MB).
 
 ## Next steps
 
-- Web chat UI with proper right-to-left display
 - Hand-off to a human agent (e.g. send the lead to a CRM via webhook)
 - Larger eval set and tracking scores over time
 - Deploy to a cloud host
