@@ -4,7 +4,7 @@ import * as path from "node:path";
 
 type Chunk = { source: string; text: string; vector: number[] };
 
-const embedder = await pipeline("feature-extraction", "Xenova/multilingual-e5-small");
+const embedder = await pipeline("feature-extraction", "Xenova/multilingual-e5-small", { dtype: "q8" });
 
 async function embed(text: string): Promise<number[]> {
   const out = await embedder(text, { pooling: "mean", normalize: true });

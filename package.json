@@ -8,7 +8,8 @@
     "chat": "tsx agent.ts",
     "evals": "tsx evals.ts",
     "leads": "tsx show-leads.ts",
-    "web": "tsx server.ts"
+    "web": "tsx server.ts",
+    "start": "node server.ts"
   },
   "keywords": [],
   "author": "",
